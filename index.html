@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Путь к тебе ❤️</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #1a1a2e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      height: 100vh;
+      max-height: 500px;
+      background: linear-gradient(180deg, #ff9a9e 0%, #fecfef 65%, #a1c4fd 100%);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (max-width: 600px) {
+      #game-wrapper {
+        max-height: 100vh;
+        border-radius: 0;
+      }
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Верхняя панель со счетом и таймером */
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+      gap: 10px;
+    }
+
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 8px 16px;
+      border-radius: 30px;
+      font-weight: 700;
+      font-size: 16px;
+      color: #2d3436;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-pill.timer-warning {
+      background: #ff4757;
+      color: #fff;
+      animation: pulse 0.6s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    /* Всплывающие окна (Брифинг, Награда, Финал, Проигрыш) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(20, 20, 35, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 20;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 28px 24px;
+      max-width: 460px;
+      width: 100%;
+      max-height: 92%;
+      overflow-y: auto;
+      text-align: center;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.3);
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.88); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .card-badge {
+      display: inline-block;
+      background: #ffeaa7;
+      color: #d35400;
+      font-weight: 800;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 5px 14px;
+      border-radius: 20px;
+      margin-bottom: 10px;
+    }
+
+    .card h2 {
+      font-size: 24px;
+      color: #2d3436;
+      margin-bottom: 10px;
+      line-height: 1.25;
+    }
+
+    .card p {
+      font-size: 15px;
+      color: #636e72;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    /* Блок правил перед уровнем */
+    .rules-box {
+      background: #f8f9fa;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .rule-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 15px;
+      font-weight: 600;
+      color: #2d3436;
+    }
+
+    .rule-emojis {
+      font-size: 24px;
+      letter-spacing: 4px;
+    }
+
+    .rule-tag-good {
+      background: #e3fcef;
+      color: #00875a;
+      padding: 3px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .rule-tag-bad {
+      background: #ffebe6;
+      color: #de350b;
+      padding: 3px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    /* Фото в карточке награды */
+    .reward-photo-wrap {
+      width: fit-content;
+      max-width: 100%;
+      margin: 12px auto 16px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #f1f2f6;
+      border: 3px solid #ffeaa7;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    }
+
+    .reward-photo-wrap img {
+      width: auto;
+      max-width: 100%;
+      max-height: 320px;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .reward-prize-box {
+      background: linear-gradient(135deg, #fff0f6 0%, #ffe3ec 100%);
+      border: 2px dashed #ff6b81;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-weight: 700;
+      color: #d63031;
+      font-size: 16px;
+    }
+
+    /* Финальное письмо */
+    .letter-paper {
+      background: #fffdf7;
+      border: 1px solid #f0e6d2;
+      border-radius: 16px;
+      padding: 18px;
+      text-align: left;
+      font-size: 15px;
+      line-height: 1.6;
+      color: #2d3436;
+      white-space: pre-line;
+      margin-bottom: 18px;
+      box-shadow: inset 0 0 15px rgba(240, 230, 210, 0.4);
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #ff6b81 0%, #ff4757 100%);
+      color: #fff;
+      border: none;
+      padding: 14px 28px;
+      font-size: 17px;
+      font-weight: 700;
+      border-radius: 30px;
+      cursor: pointer;
+      width: 100%;
+      box-shadow: 0 6px 20px rgba(255, 71, 87, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .hint-controls {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #95a5a6;
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <!-- Верхняя панель -->
+  <div id="hud">
+    <div class="hud-pill" id="hud-level">Уровень 1/3</div>
+    <div class="hud-pill" id="hud-score">Очки: 0 / 100</div>
+    <div class="hud-pill" id="hud-timer">⏳ 30с</div>
+  </div>
+
+  <!-- Игровое поле -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Модальное окно (Брифинг / Награда / Финал / Время вышло) -->
+  <div id="modal-overlay" class="overlay">
+    <div class="card" id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+  /**
+   * =========================================================================
+   * НАСТРОЙКИ ИГРЫ (ЗДЕСЬ МОЖНО ЛЕГКО МЕНЯТЬ ТЕКСТЫ И ФОТО)
+   * =========================================================================
+   */
+  const GAME_CONFIG = {
+    targetScore: 100,    // Сколько очков нужно набрать на каждом уровне
+    levelTime: 30,       // Сколько секунд дается на уровень
+    pointsPerBonus: 5,   // Сколько очков дает бонус (+5)
+    pointsPenalty: 5,    // Сколько очков отнимает препятствие (-5)
+
+    // Настройки 3-х уровней
+    levels: [
+      {
+        number: 1,
+        title: "Победи утреннюю рутину",
+        subtitle: "Прорвись сквозь сонливость и утренние будильники!",
+        bonusEmoji: "🤗",
+        bonusName: "Обнимашка",
+        obstacleEmojis: ["⏰", "💤"],
+        obstacleNames: "Будильник и Сонливость",
+        // Фон 1 уровня: Нежное утреннее небо
+        skyGradient: ["#ff9a9e", "#fecfef", "#e0c3fc"],
+        groundColor: "#7bed9f",
+        groundBorder: "#2ed573",
+        speed: 340, // Скорость бега
+
+        // Экран после прохождения 1 уровня:
+        prizeTitle: "Ты выиграла: Купон на крепкую обнимашку и сочный массажик от Владосика! 🤗",
+        wishText: "Кирусь, с тобой даже самое раннее утро становится добрым. Обещаю обнимать и массажировать тебя так крепко, чтобы любая усталость сразу проходила!",
+        photoFile: "photo1.jpg" // Положи фото с таким именем рядом с файлом игры
+      },
+      {
+        number: 2,
+        title: "Победи плохое настроение",
+        subtitle: "Не дай тучам и грусти испортить твой день!",
+        bonusEmoji: "😘",
+        bonusName: "Поцелуйчик",
+        obstacleEmojis: ["😢", "🌧️"],
+        obstacleNames: "Плохое настроение и Плохая погода",
+        // Фон 2 уровня: Ясный солнечный день
+        skyGradient: ["#4facfe", "#00f2fe", "#a1c4fd"],
+        groundColor: "#55efc4",
+        groundBorder: "#00b894",
+        speed: 390,
+
+        // Экран после прохождения 2 уровня:
+        prizeTitle: "Ты выиграла: Безлимит на поцелуи от Владислава Крупского! 😘",
+        wishText: "Какое бы настроение не было, я всегда рядом, чтобы поднять тебе его и расцеловать тебя.",
+        photoFile: "photo2.jpg"
+      },
+      {
+        number: 3,
+        title: "Победи расстояние между нами",
+        subtitle: "Даваай, финальный рывок навстречу друг другу!",
+        bonusEmoji: "🎁",
+        bonusName: "Бокс с подарком",
+        obstacleEmojis: ["📱", "🚧"],
+        obstacleNames: "Телефон и Преграды",
+        // Фон 3 уровня: Романтичный вечерний закат
+        skyGradient: ["#2c3e50", "#fd746c", "#ff9068"],
+        groundColor: "#a29bfe",
+        groundBorder: "#6c5ce7",
+        speed: 440,
+
+        // Финальный экран после 3 уровня:
+        prizeTitle: "Бамоооооос! Ты прошла всё и выиграла главный подарок! 🎁",
+        photoFile: "photo3.jpg",
+        finalLetter: `Любимая, ты справилась со всеми преградами!\n\nТы победила утреннюю рутину, разогнала все тучи и преодолела расстояние между нами. За это ты официально выиграла:\n• Крепкие обнимашки и сочный массажик 🤗\n• Сладкие поцелуи 😘\n• И настоящий бокс с подарком, который уже ждет тебя в реальности! 🎁\n\nСпасибо, что ты есть у меня. Люблю тебя! ❤️`
+      }
+    ]
+  };
+
+  /**
+   * =========================================================================
+   * ДВИЖОК ИГРЫ (ДАЛЬШЕ МОЖНО НИЧЕГО НЕ МЕНЯТЬ)
+   * =========================================================================
+   */
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const wrapper = document.getElementById("game-wrapper");
+
+  const hudLevel = document.getElementById("hud-level");
+  const hudScore = document.getElementById("hud-score");
+  const hudTimer = document.getElementById("hud-timer");
+  const modalOverlay = document.getElementById("modal-overlay");
+  const modalContent = document.getElementById("modal-content");
+
+  let width = 800;
+  let height = 500;
+  let groundY = 410;
+
+  function resizeCanvas() {
+    width = wrapper.clientWidth;
+    height = wrapper.clientHeight;
+    canvas.width = width;
+    canvas.height = height;
+    groundY = height - 85;
+    if (player && !player.isJumping) {
+      player.y = groundY - player.height;
+    }
+  }
+  window.addEventListener("resize", resizeCanvas);
+
+  // Состояние игры
+  let currentLevelIdx = 0;
+  let score = 0;
+  let timeLeft = GAME_CONFIG.levelTime;
+  let gameState = "MODAL"; // PLAYING, MODAL, FINISHING
+  let lastTime = 0;
+  let spawnTimer = 0;
+  let spawnCount = 0;
+  let items = [];
+  let floatingTexts = [];
+  let clouds = [];
+  let particles = [];
+  let bgOffset = 0;
+
+  // Персонаж (Девочка-блондинка 🏃🏼‍♀️)
+  const player = {
+    x: 80,
+    y: 0,
+    width: 48,
+    height: 54,
+    vy: 0,
+    gravity: 2100,
+    jumpForce: -740,
+    jumpsLeft: 2,
+    isJumping: false,
+    invulnTimer: 0,
+    runCycle: 0
+  };
+
+  function initClouds() {
+    clouds = [];
+    for (let i = 0; i < 6; i++) {
+      clouds.push({
+        x: Math.random() * width,
+        y: 50 + Math.random() * 140,
+        scale: 0.7 + Math.random() * 0.7,
+        speed: 20 + Math.random() * 25
+      });
+    }
+  }
+
+  function jump() {
+    if (gameState !== "PLAYING") return;
+    if (player.jumpsLeft > 0) {
+      player.vy = player.jumpForce;
+      player.isJumping = true;
+      player.jumpsLeft--;
+    }
+  }
+
+  // Управление (Пробел / Стрелка вверх / Клик / Тап по экрану)
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "ArrowUp") {
+      e.preventDefault();
+      jump();
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    jump();
+  });
+
+  function updateHUD() {
+    const lvl = GAME_CONFIG.levels[currentLevelIdx];
+    hudLevel.textContent = `Уровень ${lvl.number}/3`;
+    hudScore.textContent = `Очки: ${score} / ${GAME_CONFIG.targetScore}`;
+    const sec = Math.max(0, Math.ceil(timeLeft));
+    hudTimer.textContent = `⏳ ${sec}с`;
+
+    if (sec <= 7 && gameState === "PLAYING") {
+      hudTimer.classList.add("timer-warning");
+    } else {
+      hudTimer.classList.remove("timer-warning");
+    }
+  }
+
+  function applyLevelTheme(lvl) {
+    wrapper.style.background = `linear-gradient(180deg, ${lvl.skyGradient[0]} 0%, ${lvl.skyGradient[1]} 65%, ${lvl.skyGradient[2]} 100%)`;
+  }
+
+  // Показать экран перед стартом уровня
+  function showLevelBriefing(idx) {
+    currentLevelIdx = idx;
+    const lvl = GAME_CONFIG.levels[idx];
+    applyLevelTheme(lvl);
+    score = 0;
+    timeLeft = GAME_CONFIG.levelTime;
+    updateHUD();
+    gameState = "MODAL";
+
+    modalContent.innerHTML = `
+      <div class="card-badge">Уровень ${lvl.number} из 3</div>
+      <h2>${lvl.title}</h2>
+      <p>${lvl.subtitle}</p>
+      <div class="rules-box">
+        <div class="rule-row">
+          <span>Собирай: <b>${lvl.bonusName}</b></span>
+          <span class="rule-emojis">${lvl.bonusEmoji} <span class="rule-tag-good">+${GAME_CONFIG.pointsPerBonus}</span></span>
+        </div>
+        <div class="rule-row">
+          <span>Перепрыгивай:</span>
+          <span class="rule-emojis">${lvl.obstacleEmojis.join(" ")} <span class="rule-tag-bad">-${GAME_CONFIG.pointsPenalty}</span></span>
+        </div>
+        <div class="rule-row">
+          <span>Цель уровня:</span>
+          <span><b>${GAME_CONFIG.targetScore} очков</b> за <b>${GAME_CONFIG.levelTime} сек</b></span>
+        </div>
+      </div>
+      <button class="btn" onclick="startLevel()">Поехали! 🚀</button>
+      <div class="hint-controls">Нажимай на экран или Пробел, чтобы прыгать (доступен двойной прыжок)</div>
+    `;
+    modalOverlay.classList.remove("hidden");
+  }
+
+  function startLevel() {
+    modalOverlay.classList.add("hidden");
+    score = 0;
+    timeLeft = GAME_CONFIG.levelTime;
+    items = [];
+    floatingTexts = [];
+    particles = [];
+    spawnTimer = 0.4;
+    spawnCount = 0;
+    player.y = groundY - player.height;
+    player.vy = 0;
+    player.jumpsLeft = 2;
+    player.isJumping = false;
+    player.invulnTimer = 0;
+    gameState = "PLAYING";
+    lastTime = performance.now();
+    updateHUD();
+  }
+
+  // Показать экран победы на уровне
+  function showLevelComplete() {
+    gameState = "MODAL";
+    const lvl = GAME_CONFIG.levels[currentLevelIdx];
+    const isLast = currentLevelIdx === GAME_CONFIG.levels.length - 1;
+
+    if (!isLast) {
+      modalContent.innerHTML = `
+        <div class="card-badge">Уровень ${lvl.number} пройден! 🎉</div>
+        <h2>${lvl.prizeTitle}</h2>
+        <div class="reward-photo-wrap">
+          <img src="${lvl.photoFile}" alt="Наше фото" onerror="this.parentElement.style.display='none'" />
+        </div>
+        <p>${lvl.wishText}</p>
+        <button class="btn" onclick="showLevelBriefing(${currentLevelIdx + 1})">Перейти на уровень ${lvl.number + 1} ➡️</button>
+      `;
+    } else {
+      modalContent.innerHTML = `
+        <div class="card-badge">Все уровни пройдены! 🏆</div>
+        <h2>${lvl.prizeTitle}</h2>
+        <div class="reward-photo-wrap">
+          <img src="${lvl.photoFile}" alt="Наше фото" onerror="this.parentElement.style.display='none'" />
+        </div>
+        <div class="letter-paper">${lvl.finalLetter}</div>
+        <button class="btn" onclick="showLevelBriefing(0)">Сыграть еще раз ❤️</button>
+      `;
+    }
+    modalOverlay.classList.remove("hidden");
+  }
+
+  // Если время вышло, а 100 очков не набрано
+  function showTimeOut() {
+    gameState = "MODAL";
+    const lvl = GAME_CONFIG.levels[currentLevelIdx];
+    modalContent.innerHTML = `
+      <div class="card-badge">Время вышло ⏳</div>
+      <h2>Почти получилось!</h2>
+      <p>Ты набрала <b>${score}</b> из <b>${GAME_CONFIG.targetScore}</b> очков. Давай попробуем этот уровень еще раз — у тебя точно выйдет!</p>
+      <button class="btn" onclick="startLevel()">Попробовать снова 💪</button>
+    `;
+    modalOverlay.classList.remove("hidden");
+  }
+
+  function addFloatingText(text, x, y, color) {
+    floatingTexts.push({
+      text,
+      x,
+      y,
+      color,
+      life: 1.0
+    });
+  }
+
+  function spawnHeartParticles(x, y) {
+    for (let i = 0; i < 12; i++) {
+      particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 260,
+        vy: -100 - Math.random() * 200,
+        emoji: ["❤️", "💖", "✨"][Math.floor(Math.random() * 3)],
+        life: 1.2
+      });
+    }
+  }
+
+  // Генерация объектов (чередуем бонусы и препятствия так, чтобы 100 очков точно набирались)
+  function spawnEntity() {
+    const lvl = GAME_CONFIG.levels[currentLevelIdx];
+    spawnCount++;
+
+    // Случайный выбор: ~57% шанс на бонус, ~43% шанс на преграду
+    const isBonus = Math.random() < 0.57;
+
+    if (isBonus) {
+      // Бонусы летят либо у земли, либо на высоте прыжка
+      const heights = [groundY - 48, groundY - 115, groundY - 165];
+      const yPos = heights[Math.floor(Math.random() * heights.length)];
+      items.push({
+        type: "BONUS",
+        emoji: lvl.bonusEmoji,
+        x: width + 40,
+        y: yPos,
+        size: 40
+      });
+    } else {
+      // Препятствия стоят на земле
+      const obsEmoji = lvl.obstacleEmojis[Math.floor(Math.random() * lvl.obstacleEmojis.length)];
+      items.push({
+        type: "OBSTACLE",
+        emoji: obsEmoji,
+        x: width + 40,
+        y: groundY - 42,
+        size: 40
+      });
+    }
+  }
+
+  function update(dt) {
+    // Движение облаков на фоне
+    clouds.forEach((c) => {
+      c.x -= c.speed * dt;
+      if (c.x < -120) c.x = width + 100;
+    });
+
+    if (gameState !== "PLAYING") return;
+
+    const lvl = GAME_CONFIG.levels[currentLevelIdx];
+
+    // Таймер уровня
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      updateHUD();
+      showTimeOut();
+      return;
+    }
+
+    // Движение земли
+    bgOffset = (bgOffset + lvl.speed * dt) % 40;
+
+    // Физика персонажа
+    player.vy += player.gravity * dt;
+    player.y += player.vy * dt;
+
+    if (player.y >= groundY - player.height) {
+      player.y = groundY - player.height;
+      player.vy = 0;
+      player.isJumping = false;
+      player.jumpsLeft = 2;
+    }
+
+    if (player.invulnTimer > 0) {
+      player.invulnTimer -= dt;
+    }
+
+    player.runCycle += dt * 14;
+
+    // Спавн предметов (каждые ~0.68 сек)
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnEntity();
+      spawnTimer = 0.68;
+    }
+
+    // Обновление предметов и проверка столкновений
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      item.x -= lvl.speed * dt;
+
+      // Хитбокс с небольшим допуском в пользу игрока
+      const pLeft = player.x + 8;
+      const pRight = player.x + player.width - 8;
+      const pTop = player.y + 6;
+      const pBottom = player.y + player.height - 4;
+
+      const iLeft = item.x - item.size * 0.4;
+      const iRight = item.x + item.size * 0.4;
+      const iTop = item.y - item.size * 0.4;
+      const iBottom = item.y + item.size * 0.4;
+
+      const collided = pRight > iLeft && pLeft < iRight && pBottom > iTop && pTop < iBottom;
+
+      if (collided) {
+        if (item.type === "BONUS") {
+          score += GAME_CONFIG.pointsPerBonus;
+          addFloatingText(`+${GAME_CONFIG.pointsPerBonus} ${lvl.bonusName}!`, player.x + 20, player.y - 10, "#00b894");
+          spawnHeartParticles(item.x, item.y);
+          items.splice(i, 1);
+
+          if (score >= GAME_CONFIG.targetScore) {
+            score = GAME_CONFIG.targetScore;
+            updateHUD();
+            spawnHeartParticles(player.x + 30, player.y);
+            setTimeout(showLevelComplete, 350);
+            gameState = "FINISHING";
+            return;
+          }
+        } else if (item.type === "OBSTACLE" && player.invulnTimer <= 0) {
+          score = Math.max(0, score - GAME_CONFIG.pointsPenalty);
+          player.invulnTimer = 1.0; // Секунда неуязвимости после удара
+          addFloatingText(`-${GAME_CONFIG.pointsPenalty}`, player.x + 20, player.y - 10, "#ff4757");
+          items.splice(i, 1);
+        }
+        updateHUD();
+        continue;
+      }
+
+      if (item.x < -60) {
+        items.splice(i, 1);
+      }
+    }
+
+    // Всплывающий текст
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 55 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    // Частицы
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 500 * dt;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+    const lvl = GAME_CONFIG.levels[currentLevelIdx];
+
+    // Декоративное солнце/луна на фоне
+    ctx.save();
+    ctx.fillStyle = currentLevelIdx === 2 ? "rgba(255, 234, 167, 0.85)" : "rgba(255, 255, 255, 0.65)";
+    ctx.beginPath();
+    ctx.arc(width - 110, 105, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Облака
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+    clouds.forEach((c) => {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 24 * c.scale, 0, Math.PI * 2);
+      ctx.arc(c.x + 22 * c.scale, c.y - 8 * c.scale, 28 * c.scale, 0, Math.PI * 2);
+      ctx.arc(c.x + 46 * c.scale, c.y, 22 * c.scale, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Земля / Дорожка
+    ctx.fillStyle = lvl.groundColor;
+    ctx.fillRect(0, groundY, width, height - groundY);
+
+    ctx.fillStyle = lvl.groundBorder;
+    ctx.fillRect(0, groundY, width, 8);
+
+    // Полоски движения на земле
+    ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+    for (let x = -bgOffset; x < width; x += 40) {
+      ctx.fillRect(x, groundY + 18, 20, 4);
+    }
+
+    // Предметы (бонусы и препятствия)
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    items.forEach((item) => {
+      ctx.font = `${item.size}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      ctx.fillText(item.emoji, item.x, item.y);
+    });
+
+    // Персонаж (отзеркаливаем 🏃🏼‍♀️ по горизонтали, чтобы бежала вправо)
+    ctx.save();
+    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    const bob = player.isJumping ? 0 : Math.sin(player.runCycle) * 3;
+    ctx.translate(player.x + player.width / 2, player.y + player.height / 2 + bob);
+    ctx.scale(-1, 1); // Разворот вправо
+    ctx.font = `48px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+    ctx.fillText("🏃🏼‍♀️", 0, 0);
+    ctx.restore();
+
+    // Частицы сердечек
+    particles.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.font = "20px sans-serif";
+      ctx.fillText(p.emoji, p.x, p.y);
+      ctx.restore();
+    });
+
+    // Всплывающие +5 / -5
+    floatingTexts.forEach((ft) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.life);
+      ctx.font = "bold 18px -apple-system, sans-serif";
+      ctx.fillStyle = ft.color;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+  }
+
+  function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Инициализация
+  resizeCanvas();
+  initClouds();
+  showLevelBriefing(0);
+  requestAnimationFrame((ts) => {
+    lastTime = ts;
+    gameLoop(ts);
+  });
+</script>
+</body>
+</html>
